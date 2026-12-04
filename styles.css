@@ -2342,8 +2342,7 @@ html.js .reveal { transform: none; transition: none; }
    22. LANDING REEL
    About nine seconds on Home for a visitor arriving from outside the
    site. The gate is in index.html's <head>, the motion in js/intro.js.
-   It opens on the person: the name, then a plate with the portrait and
-   what I do, four words. Below those sits one ruled board of the nine
+   It opens on the person: the name, then what I do, four words. Below those sits one ruled board of the nine
    projects, three plates to a row, which a camera flicks along like a
    print carriage, each row faster than the last: along a row, back to the
    start of the next, then out to the whole board, which holds. The camera
@@ -2353,8 +2352,8 @@ html.js .reveal { transform: none; transition: none; }
    It is built from the site's own parts: the black rail, 2px rules, Space
    Mono, the four ink blocks and the engraved prints of section 21. Each
    plate takes one block, as the page's one block of colour. Ink steps and
-   travel glides: whatever prints (letters, the highlighter, the wash, the
-   engraved lines) moves in frames, 30 a second, as the rest of the site's
+   travel glides: whatever prints (letters, the highlighter, the engraved
+   lines) moves in frames, 30 a second, as the rest of the site's
    motion steps; whatever travels (the camera, the rail, the name setting,
    Home's rows landing after it) is eased at the screen's own rate.
 
@@ -2654,21 +2653,15 @@ html.intro-on .intro.is-clear { background: none; pointer-events: none; }
 }
 
 /* --- Who: what I do --------------------------------------------------------------
-   The second plate: the words on the left, the portrait on the right in the
-   last stretch of the plate, as on Home. Each word is set in the one size
-   its longest line allows (--say-chars, from js/intro.js), sits on the foot
-   of the plate and is run over with a highlighter in its ink, a line at a
-   time. Its letters drop in and out of their lines, which clip at the top
-   as the names on the plates do. The portrait is printed in black lines
-   onto the same ink, which rolls up from the foot of the cell as each word
-   arrives. */
-.intro-plate.is-about .intro-grid {
-  grid-template-columns: 62cqw 1fr;
-  grid-template-rows: 100%;
-}
-.intro-rule-b { inset: 0 auto 0 62cqw; width: var(--rw); translate: -50% 0; }
+   The second plate: the words alone, across the whole plate, as the name
+   is above them. Each word is set in the one size its longest line allows
+   (--say-chars, from js/intro.js), sits on the foot of the plate and is run
+   over with a highlighter in its ink, a line at a time. Its letters drop in
+   and out of their lines, which clip at the top as the names on the plates
+   do. */
+.intro-plate.is-about .intro-grid { grid-template-rows: 100%; }
 .intro-say {
-  --say: min(calc((62cqw - 2 * var(--pad)) / (var(--say-chars) * var(--head-em))), 16cqh);
+  --say: min(calc((100cqw - 2 * var(--pad)) / (var(--say-chars) * var(--head-em))), 16cqh);
   position: relative;
   min-width: 0;
   padding: var(--pad);
@@ -2715,22 +2708,11 @@ html.intro-on .intro.is-clear { background: none; pointer-events: none; }
   text-transform: uppercase;
 }
 .intro-word > .intro-note { inset: -0.04em -0.22em -0.2em; }
-.intro-me {
-  position: relative;
-  overflow: hidden;
-  background: var(--base, var(--moss-block));
-}
-.intro-wash {
-  position: absolute;
-  inset: 0;
-  background: var(--wash, var(--moss-block));
-  clip-path: inset(100% 0 0 0);
-}
 
 /* --- Portrait plates ---------------------------------------------------------
    A project plate puts its name over two lines where it has two words, and
-   its picture fills the rest. What I do puts the portrait on top and the
-   words beneath it. */
+   its picture fills the rest. What I do sizes its words to the width
+   alone. */
 @container (orientation: portrait) {
   .intro-grid {
     --pad: 5cqw;
@@ -2745,21 +2727,8 @@ html.intro-on .intro.is-clear { background: none; pointer-events: none; }
   .intro-rule-a { top: 22cqh; }
   .intro-by { font-size: max(var(--step-label), 2.6cqw); }
 
-  .intro-plate.is-about .intro-grid {
-    grid-template-columns: 100%;
-    grid-template-rows: 42cqh 1fr;
-  }
-  .intro-rule-b {
-    inset: 42cqh 0 auto 0;
-    width: auto;
-    height: var(--rw);
-    translate: 0 -50%;
-  }
-  .intro-me { grid-row: 1; }
-  .intro-say {
-    --say: calc((100cqw - 2 * var(--pad)) / (var(--say-chars) * var(--head-em)));
-    grid-row: 2;
-  }
+  .intro-plate.is-about .intro-grid { grid-template-rows: 100%; }
+  .intro-say { --say: calc((100cqw - 2 * var(--pad)) / (var(--say-chars) * var(--head-em))); }
   .intro-tag { font-size: max(var(--step-label), 2.4cqw); }
 }
 

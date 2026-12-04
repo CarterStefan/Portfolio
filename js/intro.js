@@ -7,7 +7,7 @@
 
    About nine seconds, in four parts, cut on an eighth-of-a-second grid.
    Who: the name prints itself from flying lines of engraving, then the
-   camera drops a line to the portrait and what I do, four words. The work:
+   camera drops a line to what I do, four words. The work:
    the camera drops onto a ruled board of the nine projects and flicks along
    it like a print carriage, each row faster than the last, every plate
    landing with its project's name. The board: it pulls back to show all
@@ -15,7 +15,7 @@
    itself into Home's own heading while the page packs in round it.
 
    Ink steps and travel glides. Whatever prints (letters, the highlighter,
-   the wash, a capture developing, the engraved lines, the index) moves in
+   a capture developing, the engraved lines, the index) moves in
    frames, 30 a second. Whatever travels (the camera, the rail, the name
    setting) is eased and drawn at the screen's own rate.
 
@@ -39,8 +39,7 @@
      Who first, in the site's own words: the role from the career path, with
      its Now; the practice; and last the award, which says Finalist itself
      and stays standing as the camera leaves. Each word takes one ink, and
-     the portrait beside it changes ink with it. Its hold is how long it
-     stays.
+     its hold is how long it stays.
 
      Then the nine projects, each under its own name, with its practice on a
      tab at the corner of its picture. The three live sites with the best
@@ -100,13 +99,11 @@
   /* Who */
   var SWARM_AT = 0.04, SWARM_MS = 0.40, SWARM_SPREAD = 0.12;   /* the name, from lines */
   var FEED_AT = 0.75, FEED = 0.25;      /* down a line, from the name to what I do */
-  var ME_MS = 0.40, ME_SPREAD = 0.10;   /* the portrait printing, from FEED_AT */
   var WORD_CHAR = 0.07;                 /* one letter of a word dropping in */
   var WIPE = 2 / FPS;                   /* the old word cut away, whole, before the new one starts */
   var WORD_MARK_AT = 0.10, WORD_MARK_MS = 0.15;   /* these from a word's start */
   var TAG_AT = 0.20;
   var NOTE_AT = 0.20, NOTE_MS = 0.20;
-  var WASH_MS = 0.16;                   /* the portrait's ink rolling up to the next */
 
   /* The work */
   var PRINT_MS = 0.14, PRINT_SPREAD = 0.04;   /* a plate's picture, from its start */
@@ -198,7 +195,7 @@
   var scroll = bezier(0.6, 0, 0.2, 1);
 
   /* --- 3. Engraved prints --------------------------------------------------------
-     Cut by js/engrave.js, as js/main.js cuts the portrait: the picture's tones
+     Cut by js/engrave.js, as js/main.js cuts the page's prints: the picture's tones
      are stretched to the full range and reprinted as lines in black,
      straight onto the block behind them. Every length of line starts thrown out
      from the picture's centre and is pulled home in whole line spacings,
@@ -237,21 +234,6 @@
     var whole = lt === Infinity;
     if (!whole) Engrave.settle(print, lt, ms);
     Engrave.draw(ctx, print, INK, !whole);
-  }
-
-  /* A print that assembles once, from its own start, and then stands */
-  function renderPrint(P, lt, ms, spread) {
-    if (!P.print) return;
-    if (lt < 0) {
-      if (P.shown !== -1) P.ctx.clearRect(0, 0, P.canvas.width, P.canvas.height);
-      P.shown = -1;
-    } else if (lt < ms + spread) {
-      drawPrint(P.print, P.ctx, lt, ms);
-      P.shown = 0;
-    } else if (P.shown !== 1) {
-      drawPrint(P.print, P.ctx, Infinity, ms);
-      P.shown = 1;
-    }
   }
 
   /* --- 4. Building the board -----------------------------------------------------
@@ -329,19 +311,9 @@
       return w;
     });
 
-    /* The portrait, printed onto the ink of the word beside it */
-    var me = make("div", "intro-me");
-    var wash = me.appendChild(make("div", "intro-wash"));
-    var canvas = me.appendChild(make("canvas", "intro-print"));
-
     grid.appendChild(say);
-    grid.appendChild(me);
-    grid.appendChild(make("span", "intro-rule intro-rule-b"));
     plate.appendChild(grid);
-    return {
-      el: plate, words: words, me: me, wash: wash, canvas: canvas, ctx: null,
-      img: null, failed: false, print: null, shown: null
-    };
+    return { el: plate, words: words };
   }
 
   function buildPlate(p, k) {
@@ -452,7 +424,6 @@
       P.canvas.height = Math.round(P.h * PR);
       P.ctx = P.canvas.getContext("2d");
     }
-    size(about, about.me);
     plates.forEach(function (P) { size(P, P.shot); });
 
     sheet.width = Math.round(W * PR);
@@ -498,32 +469,6 @@
       }
       P.print = print;
       P.shown = null;
-    });
-  }
-
-  /* The whole head, set in from the edges of its cell, as the About page
-     sets it */
-  function printMe(A) {
-    var iw = A.img.naturalWidth || 692;
-    var ih = A.img.naturalHeight || 947;
-    var inset = Math.round(Math.min(A.w, A.h) * 0.07);
-    var s = Math.min((A.w - 2 * inset) / iw, (A.h - 2 * inset) / ih);
-    var x = (A.w - iw * s) / 2;
-    var y = (A.h - ih * s) / 2;
-    var head = Engrave.head;
-    Engrave.print(function (ctx) {
-      ctx.drawImage(A.img, x, y, iw * s, ih * s);
-    }, A.w, A.h, {
-      pr: PR,
-      head: { cx: x + head.cx * s, cy: y + head.cy * s, rx: head.rx * s, ry: head.ry * s }
-    }, function (print) {
-      if (!print) {
-        A.failed = true;
-        return;
-      }
-      Engrave.scatter(print, seeded(3), 0.3, 1.2, 8, ME_SPREAD);
-      A.print = print;
-      A.shown = null;
     });
   }
 
@@ -732,16 +677,8 @@
   /* What I do. Each word drops in a letter at a time and is run over with
      the highlighter in its ink. The word before it is cut away whole first,
      down behind its own line in two frames, and the new one only starts
-     once it has gone, so two words are never in the slot together. The
-     portrait's ink rolls up to each word's. */
+     once it has gone, so two words are never in the slot together. */
   function renderAbout(t) {
-    var now = -1;
-    beats.forEach(function (b, i) { if (t >= b) now = i; });
-    put(about.me, "--base", "var(--" + SAY[Math.max(0, now - 1)].ink + "-block)");
-    put(about.me, "--wash", "var(--" + SAY[Math.max(0, now)].ink + "-block)");
-    var rise = now < 1 ? 0 : stepsEnd(4, prog(t, beats[now], WASH_MS));
-    put(about.wash, "clipPath", "inset(" + Math.round((1 - rise) * 100) + "% 0 0 0)");
-
     about.words.forEach(function (w, i) {
       var from = beats[i];
       var until = i + 1 < beats.length ? beats[i + 1] : Infinity;
@@ -770,8 +707,6 @@
       if (w.tag) show(w.tag, live && t >= from + TAG_AT);
       if (w.note) drawNote(w.note, live ? stepsEnd(8, prog(t, from + NOTE_AT, NOTE_MS)) * 4 : 0);
     });
-
-    renderPrint(about, t - FEED_AT, ME_MS, ME_SPREAD);
   }
 
   function renderRail(t) {
@@ -1068,7 +1003,6 @@
     RULE = parseFloat(getComputedStyle(document.body).getPropertyValue("--rule-w")) || RULE;
     build();
     measure();
-    load(about, IMG + "stefan/portrait.webp", printMe);
     plates.forEach(function (P) {
       var p = P.p;
       load(P, IMG + (p.shot ? p.shot + (P.w * PR > 1000 ? "desktop-hero.webp" : "thumb.webp") :
