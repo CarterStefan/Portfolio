@@ -39,6 +39,7 @@
    23. Coming Soon
    24. Crisp Trial
    25. Gray Paper And Corner Labels
+   26. The Pointer
    ========================================================================== */
 
 /* Self-hosted Space Mono, latin subset only (the two weights the site
@@ -2235,39 +2236,29 @@ body { margin: 0; }
 .c-portrait .c-print { background: none; }
 .c-portrait.is-printed img { opacity: 0; }
 
-/* A portrait cell is filled edge to edge by its print. On wide screens the
-   row decides the cell's height, so the portrait is laid over the whole
-   cell rather than sized by a ratio; stacked on a narrow screen there is no
-   row height to fill and it takes its own 4:5. */
+/* A portrait cell holds its print. On wide screens the row decides the
+   cell's height, so the portrait is laid over the whole cell rather than
+   sized by a ratio; stacked on a narrow screen there is no row height to
+   fill and it takes a ratio of its own. */
 .cell-portrait { position: relative; padding: 0; }
 .cell-portrait .c-portrait { position: absolute; inset: 0; aspect-ratio: auto; }
 @media (max-width: 991.98px) {
   .cell-portrait .c-portrait { position: relative; inset: auto; aspect-ratio: 4 / 5; }
 }
 
-/* Home's cell is wide and short, and filling it would crop through the
-   face. With white as bare paper the portrait does not have to fill it: the
-   whole head sits centred in the cell with the green around it, and on a
-   phone takes a square rather than the full 4:5. */
-.page-home .c-portrait img { object-fit: contain; object-position: 50% 50%; }
-/* Stacked, a square the full width of the screen was up to a screen of flat
-   green before its print arrived. Capped to half the screen instead, the
-   head still fits whole (contain) with green either side. */
-@media (max-width: 991.98px) {
-  .page-home .cell-portrait .c-portrait { aspect-ratio: auto; height: clamp(16rem, 50svh, 30rem); }
-}
-
-/* About's cell is tall and narrow, and the head nearly fills its own image,
-   so covering the cell cut into the crown and the beard. Here too the whole
-   head is shown, set in from every edge of the cell by a generous margin of
-   amber so it never meets the rules. */
-.page-about .cell-portrait { --portrait-pad: clamp(1.6rem, 4vw, 3.2rem); }
-.page-about .c-portrait img { object-fit: contain; object-position: 50% 50%; }
+/* The portrait is a pair of glasses, far wider than tall, so it never fills
+   its cell: it sits whole in the middle, set in from every edge by a
+   generous margin of the section colour so it never meets the rules.
+   Stacked, a box as wide as the screen and twice as wide as tall keeps
+   the colour round the glasses to a margin rather than a field. */
+.cell-portrait { --portrait-pad: clamp(0.6rem, 1.6vw, 1.25rem); }
+.c-portrait img { object-fit: contain; object-position: 50% 50%; }
 @media (min-width: 992px) {
-  .page-about .cell-portrait .c-portrait { inset: var(--portrait-pad); }
+  .cell-portrait .c-portrait { inset: var(--portrait-pad); }
 }
 @media (max-width: 991.98px) {
-  .page-about .cell-portrait { padding: var(--portrait-pad); }
+  .cell-portrait { padding: var(--portrait-pad); }
+  .cell-portrait .c-portrait { aspect-ratio: 2 / 1; }
 }
 
 /* Stacked below lg, the portrait would sit straight under the opening and
@@ -3329,3 +3320,36 @@ html.soon .intro-brand { display: none; }
   #projectGrid > .project-item { margin-bottom: calc(var(--left, 0) * var(--peek)); }
   #projectGrid > .project-item + .project-item { margin-top: calc((var(--left, 0) + 1) * var(--peek) * -1); }
 }
+
+
+/* ==========================================================================
+   26. THE POINTER
+   With a mouse, js/main.js (section 6) swaps the system pointer for a disc
+   of ink, like the pupils of the glasses, and colours it over anything
+   that can be clicked: a nav page's colour for a link to that page, the
+   page's own otherwise. Its colour switches at once, as ink does on this
+   site. In a text field the disc goes and the system's caret comes back.
+   It has its own view transition name, so a page change leaves it where
+   it is rather than sliding it out with the old page.
+   ========================================================================== */
+html.has-dot,
+html.has-dot * { cursor: none !important; }
+html.has-dot :is(input, textarea, [contenteditable="true"]):not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"]) { cursor: text !important; }
+
+.cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background-color: var(--ink);
+  pointer-events: none;
+  z-index: 2147483647;
+  opacity: 0;
+  view-transition-name: cursor-dot;
+}
+.cursor-dot.is-on { opacity: 1; }
+.cursor-dot.is-typing { opacity: 0; }
+::view-transition-group(cursor-dot) { animation: none; z-index: 2147483647; }

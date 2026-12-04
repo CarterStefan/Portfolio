@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -30 1080 410" width="1080" height="410">
+  <!-- Stefan's Wayfarers, front on, drawn from a photograph of the pair.
+       One half is drawn and mirrored for the other. The lenses are clear;
+       the pupils sit centred behind them for a page without script, and
+       js/main.js draws its own that follow the pointer. -->
+  <defs>
+    <path id="half" fill-rule="evenodd" d="
+      M502,32 L445,32 C395,26 320,0 230,0 C140,0 50,8 14,20 C4,24 0,30 0,40 L0,89
+      C2,94 8,97 14,99 L20,105 C26,140 34,200 50,245 C66,295 90,330 140,340
+      C180,348 250,348 300,336 C335,326 360,312 378,288 C400,255 420,210 440,165
+      C452,138 462,110 474,98 C484,93 494,93 502,93 Z
+      M120,30 C200,26 290,26 345,32 C385,38 408,56 411,92 C414,150 400,220 370,262
+      C340,302 290,318 220,318 C160,318 120,306 100,280 C70,240 58,180 60,110
+      C62,60 80,34 120,30 Z
+      M10,56 C20,50 44,50 54,56 C44,62 20,62 10,56 Z"/>
+  </defs>
+  <use href="#half"/>
+  <use href="#half" transform="translate(1000 0) scale(-1 1)"/>
+  <circle cx="236" cy="174" r="68"/>
+  <circle cx="764" cy="174" r="68"/>
+</svg>
