@@ -5,6 +5,7 @@
    3. Contact form: fetch submit with an inline status message
    4. Self-scrolling captures: a real pause control, not hover-only
    5. Engraved prints: project thumbnails and the portrait
+   6. The pointer: a disc of ink that takes a page's colour over links
    ========================================================================== */
 (function () {
   "use strict";
@@ -109,26 +110,34 @@
      section 21). Without script, or if a browser will not let the canvas be
      read back, the images are simply the images.
 
-     Once printed, the portrait follows the pointer about the page: the face
-     turns toward it, and (with LOOK_EYES) a pair of eyes behind the glasses
-     watches it. */
+     The portrait is a pair of glasses, my Wayfarers. Their print leaves the
+     lenses empty, and a big round pupil behind each one, drawn solid on the
+     canvas, follows the pointer about the page and now and then blinks.
+     Without a fine pointer, or with reduced motion, the pupils hold still in
+     the middle of the lenses. */
   var Engrave = window.Engrave;
   var ASSEMBLE_MS = 650;       /* one length of line's pull into place */
   var ASSEMBLE_STAGGER = 250;  /* the spread of start times across the lines */
-  var LOOK_TURN = 0.3;        /* how far the face turns, as a share of the head's radius */
-  var LOOK_PITCH = 0.6;        /* nodding is stiffer than turning: a share of the turn */
-  var LOOK_REACH = 360;        /* CSS px from the face at which the look is half its full */
-  var LOOK_EASE = 0.14;        /* share of the remaining turn made in each 60th of a second */
-  var LOOK_EYES = false;       /* pupils behind the glasses that watch, and blink */
+  var LOOK_REACH = 360;        /* CSS px from a lens at which its pupil is half way to the rim */
+  var LOOK_EASE = 0.14;        /* share of the remaining way made in each 60th of a second */
   var BLINK_MS = 170;          /* one blink, closed and open again */
 
-  /* The portrait in its own pixels (assets/img/stefan/portrait.webp, 692 by
-     947): the head, and the inside of each lens of the glasses. */
-  var FACE = Engrave ? Engrave.head : null;
+  /* The glasses in their own units (assets/img/stefan/glasses.svg, drawn
+     1000 by 350 inside a margin): the inside of the left lens as the SVG
+     draws it, the right being its mirror, the middle of each lens, and the pupil's radius. The page's
+     image has its pupils drawn in for a page without script; the print
+     paints them out. */
+  var GLASSES_W = 1000;
+  var VIEW_X = -40;            /* where the SVG's viewBox starts: a margin round the */
+  var VIEW_Y = -30;            /* frame, so its print is never cut at the canvas edge */
+  var LENS_PATH = "M120,30 C200,26 290,26 345,32 C385,38 408,56 411,92 " +
+    "C414,150 400,220 370,262 C340,302 290,318 220,318 C160,318 120,306 100,280 " +
+    "C70,240 58,180 60,110 C62,60 80,34 120,30 Z";
   var LENSES = [
-    { cx: 217, cy: 445, rx: 93, ry: 64 },
-    { cx: 487, cy: 445, rx: 93, ry: 64 }
+    { cx: 236, cy: 174, rx: 176, ry: 145 },
+    { cx: 764, cy: 174, rx: 176, ry: 145 }
   ];
+  var PUPIL = 68;
 
   /* Have a print cut, framed exactly as the image itself would be framed,
      and hand it to done. Nothing is drawn here (see drawPrint). Calls done
@@ -161,18 +170,21 @@
     var dpr = Math.min(window.devicePixelRatio || 1, Engrave.config.maxDPR);
     Engrave.print(function (ctx) {
       ctx.drawImage(img, imgX, imgY, iw * scale, ih * scale);
+      // The glasses print with empty lenses: the canvas draws the pupils.
+      if (inkOnly) {
+        ctx.fillStyle = "#fff";
+        LENSES.forEach(function (lens) {
+          ctx.beginPath();
+          ctx.arc(imgX + (lens.cx - VIEW_X) * scale, imgY + (lens.cy - VIEW_Y) * scale, (PUPIL + 4) * scale, 0, 2 * Math.PI);
+          ctx.fill();
+        });
+      }
     }, w, h, {
       pr: dpr,
       relief: isObject,
       spacing: inkOnly && FINE ? FINE_SPACING : 0,
       fine: inkOnly && FINE ? FINE_WEIGHT : 0,
-      reverse: inkOnly || isObject ? false : "auto",
-      head: inkOnly ? {
-        cx: imgX + FACE.cx * scale,
-        cy: imgY + FACE.cy * scale,
-        rx: FACE.rx * scale,
-        ry: FACE.ry * scale
-      } : null
+      reverse: inkOnly || isObject ? false : "auto"
     }, function (p) {
       if (!p) {
         done(null);
@@ -188,6 +200,9 @@
       p.imgX = imgX;
       p.imgY = imgY;
       p.imgScale = scale;
+      // Where the glasses' own units start, for the pupils.
+      p.gx = imgX - VIEW_X * scale;
+      p.gy = imgY - VIEW_Y * scale;
       p.shown = false;
       p.flying = false;
       done(p);
@@ -444,107 +459,64 @@
     requestAnimationFrame(frame);
   };
 
-  /* The portrait's gaze. The head is taken as a ball: turning it moves each
-     point by how far that point stands out toward the viewer, so the
-     glasses and beard swing furthest, the outline of the head stays put,
-     and the side it turns toward gathers up while the far side opens out.
-     Each pixel of the head prints the pixel of the finished engraving that the
-     turn brings to it, so the lines bend around the form, as an engraver's
-     do, and no gaps open between them.
-
-     With LOOK_EYES, a pupil behind each lens looks further than the head
-     turns, and now and then blinks. */
-  var drawLook = function (state) {
+  /* The pupils. Each lens's own pupil looks from that lens, so they turn in
+     together toward a pointer close by. A pupil travels as far as its rim
+     and is cut off by the lens, as if behind it; it is a plain disc of ink,
+     like the pointer (section 6), and a blink squashes it shut. The lenses'
+     corner of the finished print is laid back first each frame, so the
+     print's own pixels are kept once a print. */
+  var drawEyes = function (state) {
     var p = state.print;
-    var look = state.look;
     var ctx = p.ctx;
     var pr = p.pr;
-    var scale = p.imgScale;
-    var hcx = p.imgX + FACE.cx * scale;
-    var hcy = p.imgY + FACE.cy * scale;
-    var hrx = FACE.rx * scale;
-    var hry = FACE.ry * scale;
+    var s = p.imgScale;
     var W = p.canvas.width;
     var H = p.canvas.height;
 
-    // The engraving, and how far each pixel of the head stands out, worked
-    // out once a print.
-    if (!p.warp) {
-      var bx = Math.max(0, Math.floor((hcx - hrx) * pr));
-      var by = Math.max(0, Math.floor((hcy - hry) * pr));
-      var bw = Math.min(W, Math.ceil((hcx + hrx) * pr)) - bx;
-      var bh = Math.min(H, Math.ceil((hcy + hry) * pr)) - by;
-      var depth = new Float32Array(bw * bh);
-      for (var dy = 0; dy < bh; dy++) {
-        var ny = ((by + dy + 0.5) / pr - hcy) / hry;
-        for (var dx = 0; dx < bw; dx++) {
-          var nx = ((bx + dx + 0.5) / pr - hcx) / hrx;
-          var q = 1 - nx * nx - ny * ny;
-          depth[dy * bw + dx] = q > 0 ? Math.sqrt(q) : 0;
-        }
-      }
+    if (!p.still) {
+      var bx = Math.max(0, Math.floor((p.gx + (LENSES[0].cx - LENSES[0].rx - 8) * s) * pr));
+      var by = Math.max(0, Math.floor((p.gy + (LENSES[0].cy - LENSES[0].ry - 8) * s) * pr));
       var image = ctx.createImageData(W, H);
-      var base = Engrave.pixels(p, p.colours, W, H);
-      var out = new Uint32Array(image.data.buffer);
-      out.set(base);
-      p.warp = { x: bx, y: by, w: bw, h: bh, depth: depth, image: image, base: base, out: out };
+      new Uint32Array(image.data.buffer).set(Engrave.pixels(p, p.colours, W, H));
+      p.still = {
+        image: image,
+        x: bx,
+        y: by,
+        w: Math.min(W, Math.ceil((p.gx + (LENSES[1].cx + LENSES[1].rx + 8) * s) * pr)) - bx,
+        h: Math.min(H, Math.ceil((p.gy + (LENSES[1].cy + LENSES[1].ry + 8) * s) * pr)) - by,
+        lens: new Path2D(LENS_PATH)
+      };
     }
+    var still = p.still;
+    ctx.putImageData(still.image, 0, 0, still.x, still.y, still.w, still.h);
 
-    var warp = p.warp;
-    var turnX = LOOK_TURN * hrx * look.x;
-    var turnY = LOOK_TURN * LOOK_PITCH * hry * look.y;
-    var shiftX = turnX * pr;
-    var shiftY = turnY * pr;
-    var src = warp.base;
-    var dst = warp.out;
-    var dep = warp.depth;
-    for (var r = 0, k = 0; r < warp.h; r++) {
-      var y = warp.y + r;
-      for (var c = 0; c < warp.w; c++, k++) {
-        var x = warp.x + c;
-        var z = dep[k];
-        if (!z) continue;
-        var sx = x - ((z * shiftX + 4096.5 | 0) - 4096);
-        var sy = y - ((z * shiftY + 4096.5 | 0) - 4096);
-        dst[y * W + x] = sx < 0 || sy < 0 || sx >= W || sy >= H ? 0 : src[sy * W + sx];
-      }
-    }
-    ctx.putImageData(warp.image, 0, 0, warp.x, warp.y, warp.w, warp.h);
-    if (!LOOK_EYES) return;
-
-    // The pupils: solid discs carried with the face and then turned within
-    // their lenses, each with a catchlight left unprinted. Drawn on the
-    // canvas, so a frame with them repaints the head first (above).
+    var look = state.look;
     var open = 1 - state.blink;
+    var r = PUPIL * s;
     ctx.fillStyle = p.colours.ink;
-    LENSES.forEach(function (lens) {
-      var lx = p.imgX + lens.cx * scale;
-      var ly = p.imgY + lens.cy * scale;
-      var lrx = lens.rx * scale;
-      var lry = lens.ry * scale;
-      var ax = (lx - hcx) / hrx;
-      var ay = (ly - hcy) / hry;
-      var ball = Math.sqrt(Math.max(0, 1 - ax * ax - ay * ay));
-      var radius = lry * 0.34;
-      var px = lx + ball * turnX + look.x * (lrx - radius) * 0.7;
-      var py = ly + ball * turnY + look.y * (lry - radius) * 0.55;
+    LENSES.forEach(function (lens, i) {
+      var eye = look[i];
+      var lx = p.gx + lens.cx * s;
+      var ly = p.gy + lens.cy * s;
+      var px = lx + eye.x * (lens.rx * s - r);
+      var py = ly + eye.y * (lens.ry * s - r);
+      ctx.save();
+      // The lens, mirrored for the right
+      ctx.setTransform(pr * s * (i ? -1 : 1), 0, 0, pr * s, pr * (p.gx + (i ? GLASSES_W * s : 0)), pr * p.gy);
+      ctx.clip(still.lens);
+      ctx.setTransform(pr, 0, 0, pr, 0, 0);
       ctx.beginPath();
-      ctx.ellipse(px * pr, py * pr, radius * pr, Math.max(radius * open, 0.5) * pr, 0, 0, 2 * Math.PI);
-      // Too small a pupil keeps no catchlight: it would read as a notch.
-      if (open > 0.6 && radius >= 6) {
-        var gx = (px - radius * 0.4) * pr;
-        var gy = (py - radius * 0.4) * pr;
-        var gr = radius * 0.22 * pr;
-        ctx.moveTo(gx + gr, gy);
-        ctx.arc(gx, gy, gr, 0, 2 * Math.PI);
-      }
-      ctx.fill("evenodd");
+      ctx.ellipse(px, py, r, Math.max(r * open, 0.5), 0, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.restore();
     });
   };
 
-  var follow = function (well, state) {
-    var look = state.look = { x: 0, y: 0, tx: 0, ty: 0 };
-    state.blink = 1;          /* the eyes open once the portrait has assembled */
+  /* Set the pupils going: drawn once the print has assembled and whenever it
+     is drawn afresh; with follow, eased toward the pointer and blinking. */
+  var watch = function (well, state, follow) {
+    var look = state.look = [{ x: 0, y: 0, tx: 0, ty: 0 }, { x: 0, y: 0, tx: 0, ty: 0 }];
+    state.blink = follow ? 1 : 0;   /* the eyes open once the glasses have assembled */
     var blinkFrom = 0;
     var last = 0;
     var queued = 0;
@@ -563,13 +535,17 @@
       var dt = last ? Math.min(now - last, 100) : 16.7;
       last = now;
       var ease = 1 - Math.pow(1 - LOOK_EASE, dt / 16.7);
-      look.x += (look.tx - look.x) * ease;
-      look.y += (look.ty - look.y) * ease;
-      var settled = Math.abs(look.tx - look.x) < 0.002 && Math.abs(look.ty - look.y) < 0.002;
-      if (settled) {
-        look.x = look.tx;
-        look.y = look.ty;
-      }
+      var settled = true;
+      look.forEach(function (eye) {
+        eye.x += (eye.tx - eye.x) * ease;
+        eye.y += (eye.ty - eye.y) * ease;
+        if (Math.abs(eye.tx - eye.x) < 0.002 && Math.abs(eye.ty - eye.y) < 0.002) {
+          eye.x = eye.tx;
+          eye.y = eye.ty;
+        } else {
+          settled = false;
+        }
+      });
       if (blinkFrom) {
         var t = (now - blinkFrom) / BLINK_MS;
         if (t >= 1) {
@@ -579,7 +555,7 @@
           state.blink = state.blinkOpening ? 1 - t : 1 - Math.abs(1 - 2 * t);
         }
       }
-      drawLook(state);
+      drawEyes(state);
       if (!settled || blinkFrom) queue();
       else last = 0;
     };
@@ -588,7 +564,7 @@
     };
 
     var blink = function (opening) {
-      if (!LOOK_EYES || blinkFrom || !live()) return;
+      if (blinkFrom || !live()) return;
       state.blinkOpening = opening;
       blinkFrom = performance.now();
       queue();
@@ -604,21 +580,21 @@
     state.redraw = function () {
       if (!live()) return;
       if (state.blink === 1 && !blinkFrom) blink(true);
-      drawLook(state);
+      drawEyes(state);
     };
+    if (!follow) return;
 
     var aim = function (x, y) {
       var p = state.print;
       if (!p) return;
       var box = well.getBoundingClientRect();
-      // From between the eyes.
-      var ex = box.left + p.imgX + (LENSES[0].cx + LENSES[1].cx) / 2 * p.imgScale;
-      var ey = box.top + p.imgY + LENSES[0].cy * p.imgScale;
-      var dx = x - ex;
-      var dy = y - ey;
-      var k = 1 / (Math.sqrt(dx * dx + dy * dy) + LOOK_REACH);
-      look.tx = dx * k;
-      look.ty = dy * k;
+      LENSES.forEach(function (lens, i) {
+        var dx = x - (box.left + p.gx + lens.cx * p.imgScale);
+        var dy = y - (box.top + p.gy + lens.cy * p.imgScale);
+        var k = 1 / (Math.sqrt(dx * dx + dy * dy) + LOOK_REACH);
+        look[i].tx = dx * k;
+        look[i].ty = dy * k;
+      });
       if (live() && onScreen()) queue();
     };
 
@@ -627,11 +603,13 @@
     }, { passive: true });
     // The pointer has left the window: look back out of the page.
     document.documentElement.addEventListener("pointerleave", function () {
-      look.tx = 0;
-      look.ty = 0;
+      look.forEach(function (eye) {
+        eye.tx = 0;
+        eye.ty = 0;
+      });
       if (live()) queue();
     });
-    if (LOOK_EYES) blinkLater();
+    blinkLater();
   };
 
   var wells = document.querySelectorAll(".project-item .c-shot, .c-portrait");
@@ -651,6 +629,7 @@
         state.print.shown = true;
         state.phase = "done";
         drawPrint(state.print);
+        if (state.redraw) state.redraw();
         return;
       }
       state.phase = "queued";
@@ -760,8 +739,111 @@
       }
       reprint.observe(well);
       if (arrive) arrive.observe(well);
-      // The turning head reads the engraving, so a halftone portrait holds still.
-      if (inkOnly && !dots && finePointer && !reduceMotion) follow(well, state);
+      // The glasses' pupils, watching the pointer where there is one to watch.
+      if (inkOnly && !dots) watch(well, state, finePointer && !reduceMotion);
+    });
+  }
+
+  /* --- 6. The pointer --------------------------------------------------------
+     With a mouse, the pointer is a disc of ink like the glasses' pupils
+     (section 5). Over anything that can be clicked it takes a colour: a link
+     to one of the nav's pages, that page's colour (About amber, a case study
+     Work's rose); anything else, the colour of the page it is on. In a text
+     field the system's own caret comes back. Its place is kept across a
+     page change, so it holds still through the transition. Styles in
+     styles.css, "The pointer". */
+  var dotPointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+  if (dotPointer.matches && document.body) {
+    var root = document.documentElement;
+    var dot = document.createElement("div");
+    dot.className = "cursor-dot";
+    dot.setAttribute("aria-hidden", "true");
+    document.body.appendChild(dot);
+    root.classList.add("has-dot");
+
+    var CLICKABLE = "a[href], button, [role='button'], label, summary, select, .project-item";
+    var TYPING = "input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio']), textarea, [contenteditable='true']";
+
+    // Each nav page's colour, by path, as the nav itself sets it (its
+    // block, the bright colour each page's cells are printed in).
+    var hues = {};
+    document.querySelectorAll(".cert-nav-links a[href]").forEach(function (a) {
+      hues[pathOf(a.href)] = getComputedStyle(a).getPropertyValue("--block").trim();
+    });
+    function pathOf(href) {
+      var url = new URL(href, location.href);
+      if (url.origin !== location.origin) return null;
+      return url.pathname.replace(/\.html$/, "").replace(/(.)\/$/, "$1").replace(/\/index$/, "/");
+    }
+    // What shows behind an element: its own background or its nearest
+    // ancestor's.
+    var groundOf = function (el) {
+      for (; el && el.nodeType === 1; el = el.parentElement) {
+        var bg = getComputedStyle(el).backgroundColor;
+        if (bg && bg !== "transparent" && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+      }
+      return "";
+    };
+    var probe = document.createElement("span");
+    var resolve = function (colour) {
+      probe.style.color = "";
+      probe.style.color = colour;
+      dot.appendChild(probe);
+      var rgb = getComputedStyle(probe).color;
+      dot.removeChild(probe);
+      return rgb;
+    };
+    var hueFor = function (el) {
+      var link = el.closest("a[href]");
+      var path = link && pathOf(link.href);
+      // The case studies and the web index are Work's pages.
+      if (path && (/^\/projects\//.test(path) || path === "/web")) path = "/work";
+      var colour = path && hues[path] ? hues[path] :
+        getComputedStyle(document.body).getPropertyValue("--block").trim();
+      // A colour on its own colour would vanish (the nav's link to the
+      // page you are on): ink there instead.
+      return resolve(colour) === groundOf(el) ? "" : colour;
+    };
+
+    var place = function (x, y) {
+      dot.style.transform = "translate(" + x + "px," + y + "px)";
+    };
+
+    // Where the pointer was on the page before, if this is a page change.
+    try {
+      var kept = JSON.parse(sessionStorage.getItem("sc-dot") || "null");
+      var fromHere = document.referrer && new URL(document.referrer).origin === location.origin;
+      if (kept && fromHere) {
+        place(kept[0], kept[1]);
+        dot.classList.add("is-on");
+      }
+    } catch (e) { /* storage off: it appears with the first move */ }
+
+    var lastX = -1;
+    var lastY = -1;
+    window.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      place(lastX, lastY);
+      dot.classList.add("is-on");
+    }, { passive: true });
+
+    document.addEventListener("pointerover", function (e) {
+      var el = e.target instanceof Element ? e.target : null;
+      if (!el) return;
+      var typing = el.closest(TYPING);
+      var hit = !typing && el.closest(CLICKABLE);
+      dot.classList.toggle("is-typing", !!typing);
+      dot.style.backgroundColor = hit ? hueFor(hit) : "";
+    });
+    root.addEventListener("pointerleave", function () {
+      dot.classList.remove("is-on");
+    });
+    window.addEventListener("pagehide", function () {
+      try {
+        sessionStorage.setItem("sc-dot", lastX < 0 ? "null" : JSON.stringify([lastX, lastY]));
+      } catch (e) { /* storage off */ }
     });
   }
 })();
